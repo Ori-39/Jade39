@@ -1,0 +1,14 @@
+.cache/
+dist/
+bin/
+obj/
+check/
+WebView/
+tasks.json*
+window.txt*
+*.exe
+*.dll
+*.zip
+*.lnk
+*.user
+.vs/
