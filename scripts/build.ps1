@@ -23,13 +23,24 @@ try {
     $meta = "$env:WINDIR\System32\WinMetadata"
     $refs = 'System.Runtime','System.Runtime.InteropServices.WindowsRuntime','System.Numerics.Vectors','System.Runtime.WindowsRuntime','System.Numerics','System.Web.Extensions' |
         ForEach-Object { "/r:$_.dll" }
-    & "$fw\csc.exe" /nologo /optimize+ /target:winexe /platform:x64 /codepage:65001 @refs `
-        "/r:$meta\Windows.UI.winmd" "/r:$meta\Windows.Foundation.winmd" `
-        "/r:$out\Microsoft.Web.WebView2.Core.dll" "/r:$out\Microsoft.Web.WebView2.WinForms.dll" `
-        /win32icon:assets\icons\Jade39.ico /resource:src\ui.html,ui "/out:$out\Jade39.exe" src\Jade.cs
-    if ($LASTEXITCODE) { throw 'Compilation failed' }
+    $packed = [IO.Path]::GetTempFileName()
+    try {
+        $file = [IO.File]::Create($packed)
+        try {
+            $gzip = [IO.Compression.GZipStream]::new($file,[IO.Compression.CompressionMode]::Compress)
+            try {
+                $html = [IO.File]::ReadAllBytes((Resolve-Path 'src\ui.html').Path)
+                $gzip.Write($html,0,$html.Length)
+            } finally { $gzip.Dispose() }
+        } finally { $file.Dispose() }
+        & "$fw\csc.exe" /nologo /optimize+ /target:winexe /platform:x64 /codepage:65001 @refs `
+            "/r:$meta\Windows.UI.winmd" "/r:$meta\Windows.Foundation.winmd" `
+            "/r:$out\Microsoft.Web.WebView2.Core.dll" "/r:$out\Microsoft.Web.WebView2.WinForms.dll" `
+            /win32icon:assets\icons\Jade39.ico "/resource:$packed,ui.gz" "/out:$out\Jade39.exe" src\Jade.cs
+        if ($LASTEXITCODE) { throw 'Compilation failed' }
+    } finally { [IO.File]::Delete($packed) }
     $files = 'Jade39.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE','WebView2-LICENSE.txt','WebView2-NOTICE.txt' |
         ForEach-Object { Join-Path $out $_ }
-    Compress-Archive -LiteralPath $files -DestinationPath dist\Jade39-v1.0.0-win-x64.zip -Force
-    Get-FileHash dist\Jade39-v1.0.0-win-x64.zip
+    Compress-Archive -LiteralPath $files -DestinationPath dist\Jade39-v1.1.0-win-x64.zip -Force
+    Get-FileHash dist\Jade39-v1.1.0-win-x64.zip
 } finally { Pop-Location }
